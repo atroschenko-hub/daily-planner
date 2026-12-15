@@ -2614,6 +2614,11 @@ function saveSyncMeta(){
 
 function isSyncConnected(){ return !!(syncMeta && syncMeta.code); }
 
+function buildConnectionCode(cfg){
+  const b64 = btoa(JSON.stringify({ u: cfg.u, t: cfg.t })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return CODE_PREFIX + b64;
+}
+
 function extractConnectionCode(raw){
   const m = String(raw || '').match(/planner1\.[A-Za-z0-9_-]+/);
   return m ? m[0] : '';
@@ -2630,6 +2635,23 @@ function parseConnectionCode(raw){
     if (!/^https?:\/\//i.test(obj.u) || obj.t.length < 16) return null;
     return { u: obj.u, t: obj.t };
   }catch(e){ return null; }
+}
+
+function parseConnectionInput(raw){
+  const text = String(raw || '');
+  const codeMatch = text.match(/planner1\.[A-Za-z0-9_-]+/);
+  if (codeMatch){
+    const parsed = parseConnectionCode(codeMatch[0]);
+    return parsed ? Object.assign({ code: codeMatch[0] }, parsed) : null;
+  }
+  const urlMatch = text.match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/);
+  if (!urlMatch) return null;
+  const rest = text.replace(urlMatch[0], ' ');
+  const tokenMatch = rest.match(/[A-Za-z0-9_-]{24,}/);
+  if (!tokenMatch) return null;
+  const u = urlMatch[0];
+  const t = tokenMatch[0];
+  return { u, t, code: buildConnectionCode({ u, t }) };
 }
 
 function exportSyncState(){
@@ -2894,11 +2916,11 @@ function openSync(){
   if (!isSyncConnected()){
     showModal(`<div class="modal-head"><h2>Синхронизация</h2><button class="btn ghost" id="syncX" aria-label="Закрыть">×</button></div>
       <div id="syncConnectBox">
-        <p>Сейчас записи хранятся только в этом браузере. Вставьте код подключения — и они появятся в облаке и на других устройствах.</p>
+        <p>Сейчас записи хранятся только в этом браузере. Вставьте данные подключения — и они появятся в облаке и на других устройствах.</p>
         <div class="field"><div class="field-label">Код подключения</div>
-          <textarea id="syncCodeInput" class="sync-code" rows="4" placeholder="Вставьте сюда код, начинающийся с planner1."></textarea>
+          <textarea id="syncCodeInput" class="sync-code" rows="5" placeholder="Вставьте код подключения (начинается с planner1.…) или адрес веб-приложения и код из журнала — можно в две строки."></textarea>
         </div>
-        <p class="muted small">Код подключения появляется в Google Таблице один раз при настройке облака (функция setup в Apps Script).</p>
+        <p class="muted small"><b>Первый раз:</b> скопируйте адрес веб-приложения из окна развёртывания (поле URL, заканчивается на /exec) и запустите в Apps Script функцию setup — в журнале появится код из букв и цифр. Вставьте оба сюда.<br><b>Новое устройство:</b> достаточно кода подключения с уже настроенного устройства (начинается с planner1.).</p>
         <div id="syncMsg" class="sync-msg"></div>
       </div>
       <div class="modal-actions">
@@ -2908,16 +2930,16 @@ function openSync(){
     $('#syncX').onclick = $('#syncClose').onclick = () => { hideModal(); render(); };
     $('#syncConnectBtn').onclick = async () => {
       const raw = $('#syncCodeInput').value;
-      const parsed = parseConnectionCode(raw);
+      const parsed = parseConnectionInput(raw);
       if (!parsed){
-        setSyncMsg('Не похоже на код подключения. Скопируйте строку целиком — она начинается с planner1.', 'error');
+        setSyncMsg('Не получилось разобрать код. Нужен либо код подключения с другого устройства (начинается с planner1.), либо адрес веб-приложения (заканчивается на /exec) и код из журнала — можно вставить двумя строками.', 'error');
         return;
       }
       const btn = $('#syncConnectBtn');
       btn.disabled = true;
       btn.textContent = 'Подключаю…';
       setSyncMsg('', '');
-      syncMeta.code = extractConnectionCode(raw);
+      syncMeta.code = parsed.code;
       saveSyncMeta();
       const res = await syncNow({ manual: true });
       if (res.ok){
