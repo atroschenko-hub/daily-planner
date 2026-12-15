@@ -290,6 +290,16 @@ input[type=checkbox]{accent-color:#1F5E3B}
 #editorDone{background:#1F5E3B;border-color:#1F5E3B;color:#FFF7E3}
 [data-action="close-entry"]{background:#2E8B57;border-color:#1E6B3F;color:#fff}
 [data-action="extend"]{background:#E07A1F;border-color:#B35F0F;color:#fff}
+.sync.connected{border-style:solid;border-color:#2E8B57;color:#1F5E3B;font-weight:600;background:#E4F5EA}
+.sync.warn{border-style:solid;border-color:#E07A1F;color:#9A4A00;font-weight:600;background:#FFF0DC}
+.sync-status{border:1.5px solid #C9AE78;border-radius:10px;padding:10px 12px;margin:10px 0;background:#FFF9EC}
+.sync-status.ok{border-color:#2E8B57;background:#E4F5EA}
+.sync-status.warn{border-color:#E07A1F;background:#FFF0DC}
+.sync-status-title{font-weight:700;margin-bottom:4px}
+.sync-code{width:100%;min-height:78px;border:1.5px solid #B99A5E;border-radius:10px;padding:8px 10px;background:#FFF9EC;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.35;word-break:break-all;resize:none}
+.sync-msg{font-size:13px;min-height:18px;margin-top:8px}
+.sync-msg.error{color:#A31F1A;font-weight:600}
+.sync-msg.ok{color:#1F5E3B;font-weight:600}
 </style>
 </head>
 <body>
@@ -387,6 +397,10 @@ input[type=checkbox]{accent-color:#1F5E3B}
 /* ===== 1. Константы и состояние ===== */
 
 const LS_KEY = 'daily_empty_v1';
+const SYNC_META_KEY = LS_KEY + '_sync';
+const DEVICE_KEY = LS_KEY + '_device';
+const CODE_PREFIX = 'planner1.';
+const TAG_KINDS = ['areas', 'people', 'projects', 'places'];
 const EMPTY_MODE = true;
 const STATES = [
   {id:'task', label:'Задача'},
@@ -412,6 +426,12 @@ let searchPopulated = false;
 let saveWarned = false;
 let uidCounter = 0;
 let toastTimer = null;
+let lastSavedEntries = new Map();
+let lastSavedTags = new Map();
+let syncMeta = null;
+let changeCounter = 0;
+let autoSyncTimer = null;
+let syncInFlight = false;
 
 /* ===== 2. Утилиты ===== */
 
@@ -525,7 +545,9 @@ function baseTags(){
 
 function makeEmptyState(){
   const tags = baseTags();
-  return {version:1, entries:[], tags:{areas:tags.areas, people:[], projects:[], places:tags.places}};
+  const now = new Date().toISOString();
+  for (const kind of TAG_KINDS) for (const t of tags[kind]) t.updatedAt = now;
+  return {version:1, entries:[], tags:{areas:tags.areas, people:[], projects:[], places:tags.places}, deletedTags:[]};
 }
 
 function makeSeed(){ return makeEmptyState(); }
@@ -548,28 +570,145 @@ function cleanupRemovedDefaults(s){
   return changed;
 }
 
+function normalizeStateForSync(s){
+  let changed = false;
+  if (!Array.isArray(s.entries)) { s.entries = []; changed = true; }
+  if (!s.tags || typeof s.tags !== 'object') { s.tags = {}; changed = true; }
+  for (const kind of TAG_KINDS){
+    if (!Array.isArray(s.tags[kind])) { s.tags[kind] = []; changed = true; }
+  }
+  if (!Array.isArray(s.deletedTags)) { s.deletedTags = []; changed = true; }
+  const now = new Date().toISOString();
+  for (const e of s.entries){
+    if (!e) continue;
+    for (const kind of TAG_KINDS) if (!Array.isArray(e[kind])) { e[kind] = []; changed = true; }
+    if (!e.updatedAt) { e.updatedAt = now; changed = true; }
+  }
+  for (const kind of TAG_KINDS){
+    for (const t of s.tags[kind]){
+      if (!t.updatedAt) { t.updatedAt = now; changed = true; }
+    }
+  }
+  return changed;
+}
+
 function loadState(){
   try{
     const raw = localStorage.getItem(LS_KEY);
     if (raw){
       const parsed = JSON.parse(raw);
       if (parsed && parsed.version === 1 && Array.isArray(parsed.entries) && parsed.tags){
-        if (cleanupRemovedDefaults(parsed)){
-          try{ localStorage.setItem(LS_KEY, JSON.stringify(parsed)); }catch(e){ /* ignore */ }
-        }
+        const changed = cleanupRemovedDefaults(parsed) | normalizeStateForSync(parsed);
+        if (changed) { try{ localStorage.setItem(LS_KEY, JSON.stringify(parsed)); }catch(e){ /* ignore */ } }
         return parsed;
       }
     }
   }catch(e){ /* ignore */ }
   const seeded = makeSeed();
+  normalizeStateForSync(seeded);
   try{ localStorage.setItem(LS_KEY, JSON.stringify(seeded)); }catch(e){ /* ignore */ }
   return seeded;
 }
 
-function save(){
+function stableStringify(value){
+  if (value === undefined) return 'null';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+  const keys = Object.keys(value).sort();
+  return '{' + keys.map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}';
+}
+
+function canonicalEntry(e){
+  const copy = {};
+  for (const k of Object.keys(e)){
+    if (k === 'updatedAt' || k === 'deviceId') continue;
+    copy[k] = e[k];
+  }
+  return stableStringify(copy);
+}
+
+function canonicalTag(t){
+  const copy = {};
+  for (const k of Object.keys(t)){
+    if (k === 'updatedAt') continue;
+    copy[k] = t[k];
+  }
+  return stableStringify(copy);
+}
+
+function rememberSavedState(){
+  lastSavedEntries = new Map();
+  for (const e of state.entries || []) if (e && e.id) lastSavedEntries.set(e.id, canonicalEntry(e));
+  lastSavedTags = new Map();
+  for (const kind of TAG_KINDS) for (const t of (state.tags[kind] || [])){
+    if (t && t.id) lastSavedTags.set(kind + ':' + t.id, canonicalTag(t));
+  }
+}
+
+function stampLocalChanges(){
+  const now = new Date().toISOString();
+  const dev = getDeviceId();
+  let changed = false;
+
+  const nextEntries = new Map();
+  for (const e of state.entries || []){
+    if (!e || !e.id) continue;
+    const canon = canonicalEntry(e);
+    if (lastSavedEntries.get(e.id) !== canon){
+      e.updatedAt = now;
+      e.deviceId = dev;
+      changed = true;
+    }
+    nextEntries.set(e.id, canon);
+  }
+  lastSavedEntries = nextEntries;
+
+  const nextTags = new Map();
+  for (const kind of TAG_KINDS){
+    for (const t of (state.tags[kind] || [])){
+      if (!t || !t.id) continue;
+      const key = kind + ':' + t.id;
+      const canon = canonicalTag(t);
+      if (lastSavedTags.get(key) !== canon){
+        t.updatedAt = now;
+        changed = true;
+      }
+      nextTags.set(key, canon);
+    }
+  }
+  for (const prevKey of lastSavedTags.keys()){
+    if (!nextTags.has(prevKey)) changed = true;
+  }
+  lastSavedTags = nextTags;
+
+  if (!Array.isArray(state.deletedTags)) state.deletedTags = [];
+  for (const t of state.deletedTags){
+    if (!t.updatedAt) { t.updatedAt = now; changed = true; }
+  }
+  return changed;
+}
+
+function save(opts = {}){
+  const fromSync = !!(opts && opts.fromSync);
   try{
+    if (fromSync){
+      rememberSavedState();
+    } else {
+      const localChanged = stampLocalChanges();
+      changeCounter++;
+      if (localChanged && syncMeta){
+        if (isSyncConnected()){
+          syncMeta.pending = true;
+          saveSyncMeta();
+        }
+      }
+    }
     localStorage.setItem(LS_KEY, JSON.stringify(state));
     scheduleSnapshot();
+    if (!fromSync && syncMeta){
+      renderSyncStatus();
+      if (isSyncConnected() && syncMeta.pending) scheduleAutoSync();
+    }
   }catch(e){
     if (!saveWarned){
       saveWarned = true;
@@ -1172,6 +1311,7 @@ function hideModal(){
   root.classList.add('hidden');
   root.innerHTML = '';
   document.body.classList.remove('modal-open');
+  if (isSyncConnected() && syncMeta && syncMeta.pending) scheduleAutoSync(600);
 }
 
 function closeModal(){
@@ -1447,6 +1587,13 @@ function deleteTag(kind, tagId){
   confirmModal(`Удалить тег «${tag.name}»?`, '<p>Тег снимется со всех записей. Это действие можно отменить.</p>', () => {
     pushUndo();
     state.tags[kind] = state.tags[kind].filter(t => t.id !== tagId);
+    if (!Array.isArray(state.deletedTags)) state.deletedTags = [];
+    const nowIso = new Date().toISOString();
+    state.deletedTags.push({
+      kind, id: tag.id, name: tag.name, color: tag.color || '#8D6E63',
+      description: tag.description || '', aliases: tag.aliases || [],
+      deletedAt: nowIso, updatedAt: nowIso
+    });
     for (const e of state.entries){
       if (Array.isArray(e[kind])) e[kind] = e[kind].filter(id => id !== tagId);
       if (kind === 'people' && e.waitingFor === tagId) e.waitingFor = null;
@@ -2254,6 +2401,7 @@ function openMore(){
   showModal(`<div class="modal-head"><h2>Ещё</h2><button class="btn ghost" id="moreX" aria-label="Закрыть">×</button></div>
     <div class="chips" style="flex-direction:column;align-items:stretch">
       <button class="btn primary" id="exportBtn" type="button">Выгрузить</button>
+      <button class="btn" id="syncMoreBtn" type="button">Синхронизация с облаком</button>
       <button class="btn" id="backupBtn" type="button">Резервная копия JSON</button>
       <div class="muted small" id="backupNote" style="padding:0 4px">${esc(backupNote)}</div>
       ${hasSnaps ? '<button class="btn" id="restoreBtn" type="button">Восстановить из копии</button>' : ''}
@@ -2263,6 +2411,7 @@ function openMore(){
     </div>`);
   $('#moreX').onclick = () => { hideModal(); render(); };
   $('#exportBtn').onclick = openExport;
+  $('#syncMoreBtn').onclick = openSync;
   $('#backupBtn').onclick = () => {
     exportJSON();
     const note = $('#backupNote');
@@ -2270,6 +2419,13 @@ function openMore(){
   };
   if ($('#restoreBtn')) $('#restoreBtn').onclick = openSnapshots;
   $('#resetBtn').onclick = () => {
+    if (isSyncConnected()){
+      showModal(`<div class="modal-head"><h2>Сброс недоступен</h2><button class="btn ghost" id="resetBlockedX" aria-label="Закрыть">×</button></div>
+        <p>Сейчас включена синхронизация с облаком. Чтобы сбросить записи, сначала отключите синхронизацию на этом устройстве: окно «Синхронизация» → «Отключить на этом устройстве».</p>
+        <div class="modal-actions"><button class="btn primary" id="resetBlockedOk" type="button">Понятно</button></div>`);
+      $('#resetBlockedX').onclick = $('#resetBlockedOk').onclick = () => { hideModal(); render(); };
+      return;
+    }
     const title = EMPTY_MODE ? 'Сбросить всё?' : 'Сбросить демо?';
     const body = EMPTY_MODE ? '<p>Все записи и добавленные теги будут удалены. Это необратимо.</p>' : '<p>Все изменения в прототипе будут удалены.</p>';
     confirmModal(title, body, () => {
@@ -2290,10 +2446,11 @@ function openMore(){
            <li>Дедлайн — задача видна каждый день до срока; после закрытия остаётся в «Закрыто сегодня».</li>
            <li>«На завтра» копирует запись на следующий день.</li>
            <li>Теги: в редакторе у каждой группы есть «＋»; в режиме сбора — «Сделать тегом».</li>
+           <li>Синхронизация: нажмите в шапке «локально», вставьте код подключения — записи появятся в облаке и на других устройствах. На новом устройстве вставьте тот же код в окне «Синхронизация»; отключить синхронизацию можно там же кнопкой «Отключить на этом устройстве».</li>
            <li>Каждый день приложение делает автоматический снимок в браузере (последние 7 дней). Файл JSON — для хранения вне браузера; браузер не умеет сохранять его молча.</li>
          </ul>`;
     const body = EMPTY_MODE
-      ? `<p>Это черновой ежедневник для ежедневной работы. Данные хранятся в localStorage этого браузера: при смене браузера, режима инкогнито или очистке данных они пропадут. Синхронизации пока нет; для бэкапа используйте «Резервная копия JSON».</p>${howto}`
+      ? `<p>Это ежедневник для ежедневной работы. Записи хранятся в этом браузере; если включить синхронизацию, они также сохраняются в вашей личной Google Таблице. Для резервной копии используйте «Резервная копия JSON».</p>${howto}`
       : `<p>Это локальный прототип ежедневника. Данные хранятся в localStorage этого браузера: при смене браузера, режима инкогнито или очистке данных они пропадут. Синхронизации, PWA и ИИ пока нет.</p>${howto}<p>Прототип нужен, чтобы проверить кнопки, режимы и раскладку. Настоящая версия будет PWA + Google Таблица.</p>`;
     showModal(`<div class="modal-head"><h2>${esc(aboutLabel)}</h2><button class="btn ghost" id="aboutX" aria-label="Закрыть">×</button></div>
       <div style="text-align:center;margin:4px 0 12px"><img src="icons/icon-192-monodon.png" alt="Монодон" style="width:96px;height:96px;border-radius:20px;border:2px solid #C9AE78"></div>
@@ -2333,7 +2490,7 @@ function bindStatic(){
   $('#unclosedBtn').onclick = () => { view = 'unclosed'; render(); };
   $('#searchBtn').onclick = () => { view = 'search'; render(); setTimeout(() => $('#searchInput').focus(), 0); };
   $('#moreBtn').onclick = openMore;
-  $('#syncBtn').onclick = () => toast(EMPTY_MODE ? 'Синхронизация пока не подключена. Данные хранятся локально.' : 'Прототип: синхронизация не подключена. В ТЗ — этап 2.');
+  $('#syncBtn').onclick = openSync;
 
   $('#captureInput').addEventListener('input', (ev) => {
     draft.text = ev.target.value;
@@ -2409,15 +2566,434 @@ function bindStatic(){
   window.addEventListener('beforeunload', () => {
     try{ writeTodaySnapshot(); }catch(e){}
   });
+
+  window.addEventListener('online', () => {
+    if (!syncMeta) return;
+    syncMeta.lastError = '';
+    saveSyncMeta();
+    renderSyncStatus();
+    if ($('#syncStatusBox')) $('#syncStatusBox').innerHTML = syncStatusHTML();
+    if (isSyncConnected()) scheduleAutoSync(300, true);
+  });
+  window.addEventListener('offline', () => {
+    if (!syncMeta) return;
+    renderSyncStatus();
+    if ($('#syncStatusBox')) $('#syncStatusBox').innerHTML = syncStatusHTML();
+  });
+}
+
+/* ===== 20. Синхронизация с облаком ===== */
+
+function getDeviceId(){
+  try{
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id){ id = uid('dev'); localStorage.setItem(DEVICE_KEY, id); }
+    return id;
+  }catch(e){ return 'dev-unknown'; }
+}
+
+function loadSyncMeta(){
+  let meta = null;
+  try{
+    const raw = localStorage.getItem(SYNC_META_KEY);
+    if (raw) meta = JSON.parse(raw);
+  }catch(e){ /* ignore */ }
+  if (!meta || typeof meta !== 'object') meta = {};
+  return {
+    code: typeof meta.code === 'string' ? meta.code : '',
+    lastSyncAt: meta.lastSyncAt || null,
+    pending: !!meta.pending,
+    lastError: meta.lastError || ''
+  };
+}
+
+function saveSyncMeta(){
+  if (!syncMeta) return;
+  try{ localStorage.setItem(SYNC_META_KEY, JSON.stringify(syncMeta)); }catch(e){}
+}
+
+function isSyncConnected(){ return !!(syncMeta && syncMeta.code); }
+
+function extractConnectionCode(raw){
+  const m = String(raw || '').match(/planner1\.[A-Za-z0-9_-]+/);
+  return m ? m[0] : '';
+}
+
+function parseConnectionCode(raw){
+  const code = extractConnectionCode(raw);
+  if (!code) return null;
+  try{
+    let b64 = code.slice(CODE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const obj = JSON.parse(atob(b64));
+    if (!obj || typeof obj.u !== 'string' || typeof obj.t !== 'string') return null;
+    if (!/^https?:\/\//i.test(obj.u) || obj.t.length < 16) return null;
+    return { u: obj.u, t: obj.t };
+  }catch(e){ return null; }
+}
+
+function exportSyncState(){
+  const tags = [];
+  for (const kind of TAG_KINDS){
+    for (const t of (state.tags[kind] || [])){
+      const rec = Object.assign({}, t, { kind, updatedAt: t.updatedAt || '' });
+      delete rec.deletedAt;
+      tags.push(rec);
+    }
+  }
+  for (const t of (state.deletedTags || [])){
+    tags.push(Object.assign({}, t, { updatedAt: t.updatedAt || '', deletedAt: t.deletedAt || t.updatedAt || '' }));
+  }
+  return { entries: (state.entries || []).map(e => Object.assign({}, e)), tags };
+}
+
+function stateFromServer(syncState){
+  const tags = {areas: [], people: [], projects: [], places: []};
+  const deletedTags = [];
+  const rawTags = (syncState && syncState.tags) || [];
+  for (const raw of rawTags){
+    if (!raw || !raw.kind || !raw.id) continue;
+    const rec = Object.assign({}, raw);
+    const kind = rec.kind;
+    delete rec.kind;
+    if (!tags[kind]) continue;
+    if (rec.deletedAt){
+      deletedTags.push(Object.assign({ kind }, rec));
+    } else {
+      delete rec.deletedAt;
+      tags[kind].push(rec);
+    }
+  }
+  const entries = [];
+  const rawEntries = (syncState && syncState.entries) || [];
+  for (const raw of rawEntries){
+    if (!raw || !raw.id) continue;
+    entries.push(Object.assign({}, raw));
+  }
+  const s = { version: 1, entries, tags, deletedTags };
+  normalizeStateForSync(s);
+  return s;
+}
+
+function syncContentFingerprint(s){
+  const entries = (s.entries || []).map(e => ({ id: e.id, u: e.updatedAt || '', c: canonicalEntry(e) })).sort((a,b) => a.id.localeCompare(b.id));
+  const tags = [];
+  for (const kind of TAG_KINDS) for (const t of (s.tags[kind] || [])) tags.push('a:' + kind + ':' + t.id + ':' + (t.updatedAt || '') + ':' + canonicalTag(t));
+  for (const t of (s.deletedTags || [])) tags.push('d:' + t.kind + ':' + t.id + ':' + (t.updatedAt || '') + ':' + canonicalTag(t));
+  tags.sort();
+  return stableStringify({ entries, tags });
+}
+
+function syncModalIsOpen(){
+  return !$('#modalRoot').classList.contains('hidden') && !!($('#syncNowBtn') || $('#syncConnectBtn'));
+}
+
+function applySyncedState(newState){
+  if (syncContentFingerprint(state) === syncContentFingerprint(newState)) return false;
+  state = newState;
+  undoStack = [];
+  save({ fromSync: true });
+  render();
+  return true;
+}
+
+function syncErrorText(error){
+  switch (error){
+    case 'offline': return 'Нет интернета. Записи сохранены на устройстве — они уйдут в облако, когда появится связь.';
+    case 'wrong_code': return 'Облако не приняло код подключения. Проверьте, что код скопирован целиком, и попробуйте ещё раз.';
+    case 'busy': return 'Синхронизация уже идёт, подождите секунду и попробуйте снова.';
+    case 'bad_response': return 'Облако ответило непонятно. Проверьте, что код скопирован из вашего Apps Script, и попробуйте ещё раз.';
+    case 'timeout': return 'Облако долго не отвечает. Проверьте интернет и попробуйте ещё раз.';
+    default: return 'Не получилось связаться с облаком. Проверьте интернет и попробуйте ещё раз.';
+  }
+}
+
+async function syncRequest(url, payload, timeoutMs = 25000){
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try{
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow',
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    if (!resp.ok) throw new Error('http_error');
+    const text = await resp.text();
+    try{ return JSON.parse(text); }
+    catch(e){ throw new Error('bad_response'); }
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function syncNow(opts = {}){
+  const manual = !!(opts && opts.manual);
+  const cfg = parseConnectionCode(syncMeta && syncMeta.code);
+  if (!cfg) return { ok: false, error: 'not_connected' };
+  if (syncInFlight) return { ok: false, error: 'busy' };
+  if (navigator.onLine === false){
+    syncMeta.lastError = 'offline';
+    saveSyncMeta();
+    renderSyncStatus();
+    return { ok: false, error: 'offline' };
+  }
+  syncInFlight = true;
+  syncMeta.lastError = '';
+  renderSyncStatus();
+  if ($('#syncStatusBox')) $('#syncStatusBox').innerHTML = syncStatusHTML();
+
+  const counterAtStart = changeCounter;
+  const payload = {
+    action: 'sync',
+    token: cfg.t,
+    deviceId: getDeviceId(),
+    lastSyncAt: syncMeta.lastSyncAt || '',
+    state: exportSyncState()
+  };
+
+  try{
+    const data = await syncRequest(cfg.u, payload);
+    if (!data || !data.ok) throw new Error((data && data.error) || 'server_error');
+    if (changeCounter !== counterAtStart){
+      syncInFlight = false;
+      syncMeta.pending = true;
+      saveSyncMeta();
+      renderSyncStatus();
+      if ($('#syncStatusBox')) $('#syncStatusBox').innerHTML = syncStatusHTML();
+      scheduleAutoSync(800);
+      return { ok: true, changed: false, deferred: true, conflicts: data.conflicts || 0 };
+    }
+    if (!$('#modalRoot').classList.contains('hidden') && !syncModalIsOpen()){
+      syncInFlight = false;
+      syncMeta.pending = true;
+      saveSyncMeta();
+      renderSyncStatus();
+      scheduleAutoSync(800);
+      return { ok: true, changed: false, deferred: true, conflicts: data.conflicts || 0 };
+    }
+    const merged = stateFromServer(data.state || {});
+    const changed = applySyncedState(merged);
+    syncMeta.lastSyncAt = data.time || new Date().toISOString();
+    syncMeta.lastError = '';
+    syncMeta.pending = false;
+    saveSyncMeta();
+    syncInFlight = false;
+    renderSyncStatus();
+    return { ok: true, changed, conflicts: data.conflicts || 0 };
+  } catch(err){
+    syncInFlight = false;
+    const code = String((err && err.message) || 'network');
+    if (code === 'wrong_code' || code === 'busy' || code === 'bad_response') syncMeta.lastError = code;
+    else if (navigator.onLine === false) syncMeta.lastError = 'offline';
+    else if (err && err.name === 'AbortError') syncMeta.lastError = 'timeout';
+    else if (code === 'http_error') syncMeta.lastError = 'network';
+    else syncMeta.lastError = 'network';
+    saveSyncMeta();
+    renderSyncStatus();
+    if ($('#syncStatusBox')) $('#syncStatusBox').innerHTML = syncStatusHTML();
+    if (!manual && isSyncConnected() && syncMeta.pending && navigator.onLine !== false) scheduleAutoSync(20000);
+    return { ok: false, error: syncMeta.lastError };
+  }
+}
+
+function scheduleAutoSync(delay = 1800, force = false){
+  if (!isSyncConnected() || syncInFlight) return;
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(() => {
+    if (!isSyncConnected() || syncInFlight) return;
+    if (navigator.onLine === false){ renderSyncStatus(); return; }
+    if (!$('#modalRoot').classList.contains('hidden')) return;
+    if (!force && !(syncMeta && syncMeta.pending)) return;
+    syncNow({ auto: true });
+  }, delay);
+}
+
+function renderSyncStatus(){
+  const btn = $('#syncBtn');
+  if (!btn || !syncMeta) return;
+  btn.classList.remove('connected', 'warn');
+  if (!isSyncConnected()){
+    btn.textContent = 'локально';
+    btn.title = 'Записи хранятся только на этом устройстве';
+    return;
+  }
+  let label = 'облако', cls = 'connected', title = 'Записи синхронизированы с облаком';
+  if (syncInFlight){
+    label = 'облако…'; title = 'Идёт синхронизация…';
+  } else if (navigator.onLine === false){
+    label = 'офлайн'; cls = 'warn'; title = 'Нет интернета — изменения сохранятся и уйдут в облако позже';
+  } else if (syncMeta.lastError){
+    label = 'ошибка'; cls = 'warn'; title = 'Не удалось синхронизироваться. Нажмите, чтобы открыть окно синхронизации.';
+  } else if (syncMeta.pending){
+    label = 'облако…'; title = 'Есть новые изменения — они отправятся в облако';
+  }
+  btn.textContent = label;
+  btn.title = title;
+  btn.classList.add(cls);
+}
+
+function formatSyncTime(iso){
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const now = new Date();
+  const time = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return 'сегодня, ' + time;
+  return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + ', ' + time;
+}
+
+function syncStatusInfo(){
+  if (!isSyncConnected()) return null;
+  let tone = 'ok';
+  let text = 'Записи совпадают с облаком.';
+  if (syncInFlight){
+    text = 'Идёт синхронизация…';
+  } else if (navigator.onLine === false){
+    tone = 'warn';
+    text = 'Сейчас нет интернета. Записи сохраняются на устройстве и уйдут в облако, когда появится связь.';
+  } else if (syncMeta.lastError){
+    tone = 'warn';
+    text = syncErrorText(syncMeta.lastError);
+  } else if (syncMeta.pending){
+    tone = 'warn';
+    text = 'Есть новые изменения — они уйдут в облако в ближайшие секунды.';
+  }
+  return { tone, text, last: syncMeta.lastSyncAt ? formatSyncTime(syncMeta.lastSyncAt) : '' };
+}
+
+function syncStatusHTML(){
+  const info = syncStatusInfo();
+  if (!info) return '';
+  return `<div class="sync-status ${info.tone}">
+    <div class="sync-status-title">Синхронизация включена</div>
+    <div>${esc(info.text)}</div>
+    ${info.last ? `<div class="muted small" style="margin-top:4px">Последняя синхронизация: ${esc(info.last)}</div>` : '<div class="muted small" style="margin-top:4px">Синхронизация ещё не проходила.</div>'}
+  </div>`;
+}
+
+function setSyncMsg(text, type){
+  const el = $('#syncMsg');
+  if (!el) return;
+  el.className = 'sync-msg' + (type ? ' ' + type : '');
+  el.textContent = text || '';
+}
+
+function disconnectSync(){
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = null;
+  syncMeta.code = '';
+  syncMeta.pending = false;
+  syncMeta.lastError = '';
+  saveSyncMeta();
+  renderSyncStatus();
+}
+
+function openSync(){
+  if (!isSyncConnected()){
+    showModal(`<div class="modal-head"><h2>Синхронизация</h2><button class="btn ghost" id="syncX" aria-label="Закрыть">×</button></div>
+      <div id="syncConnectBox">
+        <p>Сейчас записи хранятся только в этом браузере. Вставьте код подключения — и они появятся в облаке и на других устройствах.</p>
+        <div class="field"><div class="field-label">Код подключения</div>
+          <textarea id="syncCodeInput" class="sync-code" rows="4" placeholder="Вставьте сюда код, начинающийся с planner1."></textarea>
+        </div>
+        <p class="muted small">Код подключения появляется в Google Таблице один раз при настройке облака (функция setup в Apps Script).</p>
+        <div id="syncMsg" class="sync-msg"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn primary" id="syncConnectBtn" type="button">Подключить</button>
+        <button class="btn" id="syncClose" type="button">Закрыть</button>
+      </div>`);
+    $('#syncX').onclick = $('#syncClose').onclick = () => { hideModal(); render(); };
+    $('#syncConnectBtn').onclick = async () => {
+      const raw = $('#syncCodeInput').value;
+      const parsed = parseConnectionCode(raw);
+      if (!parsed){
+        setSyncMsg('Не похоже на код подключения. Скопируйте строку целиком — она начинается с planner1.', 'error');
+        return;
+      }
+      const btn = $('#syncConnectBtn');
+      btn.disabled = true;
+      btn.textContent = 'Подключаю…';
+      setSyncMsg('', '');
+      syncMeta.code = extractConnectionCode(raw);
+      saveSyncMeta();
+      const res = await syncNow({ manual: true });
+      if (res.ok){
+        openSync();
+        setSyncMsg('Готово! Облако подключено.', 'ok');
+        toast('Синхронизация подключена');
+      } else {
+        syncMeta.code = '';
+        syncMeta.pending = false;
+        syncMeta.lastError = '';
+        saveSyncMeta();
+        renderSyncStatus();
+        if ($('#syncConnectBtn')){
+          $('#syncConnectBtn').disabled = false;
+          $('#syncConnectBtn').textContent = 'Подключить';
+        }
+        setSyncMsg(syncErrorText(res.error), 'error');
+      }
+    };
+    return;
+  }
+
+  showModal(`<div class="modal-head"><h2>Синхронизация</h2><button class="btn ghost" id="syncX" aria-label="Закрыть">×</button></div>
+    <div id="syncStatusBox">${syncStatusHTML()}</div>
+    <div class="field">
+      <div class="field-label">Код для нового устройства</div>
+      <textarea id="syncCodeView" class="sync-code" rows="3" readonly>${esc(syncMeta.code)}</textarea>
+      <div style="margin-top:6px"><button class="btn small" id="syncCopyCode" type="button">Скопировать код</button></div>
+    </div>
+    <p class="muted small">На новом устройстве установите ежедневник, откройте «Синхронизация» и вставьте этот код.</p>
+    <div id="syncMsg" class="sync-msg"></div>
+    <div class="modal-actions">
+      <button class="btn danger" id="syncDisconnectBtn" type="button">Отключить на этом устройстве</button>
+      <button class="btn primary" id="syncNowBtn" type="button">Синхронизировать сейчас</button>
+      <button class="btn" id="syncClose" type="button">Закрыть</button>
+    </div>`);
+  $('#syncX').onclick = $('#syncClose').onclick = () => { hideModal(); render(); };
+  $('#syncCodeView').onclick = () => { try{ $('#syncCodeView').select(); }catch(e){} };
+  $('#syncCopyCode').onclick = () => copyExportText(syncMeta.code);
+  $('#syncNowBtn').onclick = async () => {
+    const btn = $('#syncNowBtn');
+    btn.disabled = true;
+    btn.textContent = 'Синхронизирую…';
+    setSyncMsg('', '');
+    const res = await syncNow({ manual: true });
+    if (!$('#syncNowBtn')) return;
+    btn.disabled = false;
+    btn.textContent = 'Синхронизировать сейчас';
+    $('#syncStatusBox').innerHTML = syncStatusHTML();
+    if (res.ok){
+      if (res.deferred) setSyncMsg('Изменения уйдут в облако в ближайшие секунды: вы успели что-то поправить во время синхронизации.', 'ok');
+      else setSyncMsg('Готово: записи совпадают с облаком.', 'ok');
+    } else {
+      setSyncMsg(syncErrorText(res.error), 'error');
+    }
+  };
+  $('#syncDisconnectBtn').onclick = () => {
+    confirmModal('Отключить синхронизацию?', '<p>Записи останутся на этом устройстве, но перестанут отправляться в облако и приходить из него.</p>', () => {
+      disconnectSync();
+      closeModal();
+      toast('Синхронизация отключена');
+    }, 'Отключить', true);
+  };
 }
 
 /* ===== 19. Старт ===== */
 
 state = loadState();
+syncMeta = loadSyncMeta();
+rememberSavedState();
 writeTodaySnapshot();
 bindStatic();
 searchPopulated = false;
 render();
+renderSyncStatus();
+if (isSyncConnected() && navigator.onLine !== false) scheduleAutoSync(400, true);
 
 try{
   localStorage.setItem('__daily_probe__', '1');
