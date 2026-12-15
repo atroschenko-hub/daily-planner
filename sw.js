@@ -1,10 +1,10 @@
-const CACHE = 'daily-v5';
+const CACHE = 'daily-v6';
 const ASSETS = [
   './index.html',
   './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png'
+  './icons/icon-192-monodon.png',
+  './icons/icon-512-monodon.png',
+  './icons/icon-maskable-512-monodon.png'
 ];
 
 self.addEventListener('install', (event) => {

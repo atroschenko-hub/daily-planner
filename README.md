@@ -7,7 +7,8 @@
 - `index.html` — приложение.
 - `manifest.webmanifest` — паспорт PWA: имя, иконки, цвета.
 - `sw.js` — service worker для офлайн-режима.
-- `icons/` — иконки 192, 512 и maskable 512 px, исходник логотипа «Монодон» в зелёном (`logo-green-1024.png`).
+- `icons/` — иконки «Монодон» 192, 512 и maskable 512 px (`*-monodon.png`), исходник логотипа (`logo-green-1024.png`); старые имена `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` оставлены с тем же изображением для совместимости.
+- `_headers` — правило Netlify: отдавать `manifest.webmanifest` с типом `application/manifest+json`.
 
 ## Локальный запуск
 
