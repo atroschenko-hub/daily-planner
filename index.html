@@ -1974,6 +1974,49 @@ function createRepeatCopies(){
 
 /* ===== 18. Ещё ===== */
 
+function openOfflineCheck(){
+  showModal(`<div class="modal-head"><h2>Офлайн-режим</h2><button class="btn ghost" id="offlineCheckX" aria-label="Закрыть">×</button></div>
+    <p class="muted small">Проверка service worker и кэша. Если всё «да», приложение должно открываться без интернета.</p>
+    <pre id="offlineCheckBody" class="export-preview">Проверяем…</pre>
+    <div class="modal-actions">
+      <button class="btn" id="offlineCheckCopy" type="button">Скопировать</button>
+      <button class="btn primary" id="offlineCheckClose" type="button">Понятно</button>
+    </div>`);
+  $('#offlineCheckX').onclick = $('#offlineCheckClose').onclick = () => { hideModal(); render(); };
+  $('#offlineCheckCopy').onclick = () => {
+    const body = document.querySelector('#offlineCheckBody');
+    if (body) copyExportText(body.textContent);
+  };
+  (async () => {
+    const lines = [];
+    const swSupported = 'serviceWorker' in navigator;
+    lines.push(`Поддержка service worker: ${swSupported ? 'да' : 'нет'}`);
+    if (swSupported){
+      try{
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (!reg) lines.push('Регистрация: нет');
+        else if (reg.active) lines.push(`Регистрация: активна (${reg.scope})`);
+        else if (reg.waiting) lines.push('Регистрация: ожидает активации');
+        else if (reg.installing) lines.push('Регистрация: устанавливается');
+        else lines.push('Регистрация: есть, но не активна');
+      }catch(e){ lines.push(`Ошибка регистрации: ${e.name}: ${e.message}`); }
+    }
+    try{
+      const keys = await caches.keys();
+      lines.push(`Кэши: ${keys.length ? keys.join(', ') : 'нет'}`);
+      const indexCached = await caches.match('./index.html');
+      lines.push(`index.html в кэше: ${indexCached ? 'да' : 'нет'}`);
+    }catch(e){ lines.push(`Ошибка кэша: ${e.name}: ${e.message}`); }
+    lines.push(`Страница под управлением SW: ${navigator.serviceWorker && navigator.serviceWorker.controller ? 'да' : 'нет'}`);
+    lines.push(`Режим: ${window.matchMedia('(display-mode: standalone)').matches ? 'установленное приложение' : 'вкладка браузера'}`);
+    lines.push(`Адрес: ${location.origin}`);
+    lines.push(`Протокол: ${location.protocol}`);
+    lines.push(`User-Agent: ${navigator.userAgent}`);
+    const body = document.querySelector('#offlineCheckBody');
+    if (body) body.textContent = lines.join('\n');
+  })();
+}
+
 function openMore(){
   const resetLabel = EMPTY_MODE ? 'Сбросить всё' : 'Сбросить демо';
   const aboutLabel = EMPTY_MODE ? 'О приложении' : 'О прототипе';
@@ -1992,6 +2035,7 @@ function openMore(){
       ${hasSnaps ? '<button class="btn" id="restoreBtn" type="button">Восстановить из копии</button>' : ''}
       <button class="btn" id="resetBtn" type="button">${esc(resetLabel)}</button>
       <button class="btn" id="aboutBtn" type="button">${esc(aboutLabel)}</button>
+      <button class="btn" id="offlineCheckBtn" type="button">Проверить офлайн-режим</button>
     </div>`);
   $('#moreX').onclick = () => { hideModal(); render(); };
   $('#exportBtn').onclick = openExport;
@@ -2032,6 +2076,7 @@ function openMore(){
       <div class="modal-actions"><button class="btn primary" id="aboutDone" type="button">Понятно</button></div>`);
     $('#aboutX').onclick = $('#aboutDone').onclick = () => { hideModal(); render(); };
   };
+  $('#offlineCheckBtn').onclick = openOfflineCheck;
 }
 
 function exportJSON(){
