@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ежедневник</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#2563eb">
+<meta name="theme-color" content="#F3E2BF">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 :root{
@@ -175,18 +176,132 @@ body.modal-open{overflow:hidden}
   .modal{border-radius:18px}
   .capture{padding-top:4px}
 }
+/* ===== Тема «Детские кубики» / «Монодон» ===== */
+:root{
+  --bg:#F3E2BF; --surface:#FBF3E1; --surface-2:#EAD6AE;
+  --text:#2B2518; --muted:#7A6A4F; --border:#D8C08D;
+  --accent:#1F5E3B; --accent-soft:#DCEFD9; --danger:#C62828;
+  --success:#2E8B57; --warning:#E07A1F; --idea:#7B2CBF; --note:#8D6E63;
+  --radius:12px; --shadow:none;
+}
+*{transition:none!important; animation:none!important}
+html,body{background:#F3E2BF}
+body{color:#2B2518}
+.topbar{background:#F3E2BF;backdrop-filter:none;border-bottom:2px solid #C9AE78}
+.brand{display:flex;align-items:center;gap:8px;color:#1F5E3B}
+.brand-logo{width:30px;height:30px;border-radius:8px;border:1.5px solid #C9AE78;object-fit:cover;background:#F3E2BF}
+.date-label{background:#FBF3E1;border:1.5px solid #B99A5E;color:#2B2518}
+#calendarBtn{background:#1F5E3B;border-color:#1F5E3B;color:#FFF7E3;display:inline-flex;align-items:center;justify-content:center}
+.mode-toggle{background:#E6D1A6;border:1.5px solid #C9AE78}
+.mode-toggle button{color:#6B5B3E}
+.mode-toggle button.active{background:#1F5E3B;color:#FFF7E3;box-shadow:none}
+.sync{border:1.5px dashed #B99A5E;color:#6B5B3E;background:#FBF3E1}
+.btn{background:#FBF3E1;border:1.5px solid #B99A5E;color:#2B2518;box-shadow:none}
+.btn:hover{background:#F6E6C4;border-color:#8F6B2E}
+.btn.primary{background:#1F5E3B;border-color:#1F5E3B;color:#FFF7E3}
+.btn.primary:hover{background:#18492E;border-color:#18492E}
+.btn.danger{background:#FFE9E4;border-color:#C62828;color:#A31F1A}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn:active{transform:none}
+:focus-visible{outline:2px solid #E07A1F;outline-offset:2px}
+input,select,textarea{background:#FBF3E1;border:1.5px solid #B99A5E;border-radius:10px;color:#2B2518}
+input[type=checkbox]{accent-color:#1F5E3B}
+.chip{border-width:1.5px;border-color:#C9AE78;background:#FFF9EC;color:#2B2518;font-weight:600}
+.chip-unprocessed{background:#EAD6AE;border-color:#C9AE78;color:#6B5B3E}
+.chip-done{background:#2E8B57;border-color:#2E8B57;color:#fff}
+.chip-overdue{background:#C62828;border-color:#C62828;color:#fff}
+.chip-due{background:#E07A1F;border-color:#E07A1F;color:#fff}
+.chip-created{background:#F1DFB8;border-color:#D8C08D;color:#7A6A4F;border-style:dashed}
+.state-task{background:#1F6FEB;border-color:#1F6FEB;color:#fff}
+.state-doing{background:#00897B;border-color:#00897B;color:#fff}
+.state-waiting{background:#E07A1F;border-color:#E07A1F;color:#fff}
+.state-done{background:#2E8B57;border-color:#2E8B57;color:#fff}
+.state-idea{background:#7B2CBF;border-color:#7B2CBF;color:#fff}
+.state-note{background:#8D6E63;border-color:#8D6E63;color:#fff}
+.tag-toggle{border:1.5px solid var(--tag);background:#FFF9EC;color:#2B2518}
+.tag-toggle.active{background:var(--tag);border-color:var(--tag);color:var(--tag-fg,#fff)}
+.tag-toggle.active .dot{display:none}
+.tag-toggle.active::after{color:var(--tag-fg,#fff)}
+#unclosedBtn{background:#E07A1F;border-color:#B35F0F;color:#fff;font-weight:600}
+#unclosedBtn:hover{background:#C96B12;border-color:#9A4C08}
+#searchBtn{background:#7B2CBF;border-color:#5E1F93;color:#fff;font-weight:600}
+#searchBtn:hover{background:#6722A3;border-color:#4D1878}
+.topbar .btn .count{background:rgba(255,255,255,.25);color:inherit}
+.date-nav .btn.icon{background:#1F5E3B;border-color:#18492E;color:#FFF7E3}
+.date-nav .btn.icon:hover{background:#18492E}
+.entry{background:#FBF3E1;border:2px solid #D8C08D;border-left:6px solid #D8C08D;box-shadow:none;transition:none}
+.entry:hover{border-color:#B99A5E;box-shadow:none}
+.empty{background:#F1DFB8;border:1.5px dashed #C9AE78;color:#6B5B3E}
+.banner{background:#FFF3D6;border:1.5px solid #E0B85C;color:#6B4A0F}
+.banner .btn:not(.primary){background:#FBF3E1}
+.composer{background:#F3E2BF}
+.composer-inner{background:#FBF3E1;border:2px solid #C9AE78;box-shadow:none}
+.chip-btn{background:#FBF3E1;border:1.5px solid #B99A5E;color:#2B2518}
+.chip-btn.active{background:#1F5E3B;border-color:#1F5E3B;color:#FFF7E3}
+.suggestion{border:1.5px dashed #1F5E3B;background:#FFF3D6;color:#1F5E3B}
+.search-form input[type=search],.search-form select{background:#FBF3E1;border:1.5px solid #B99A5E}
+.modal-backdrop{background:rgba(43,37,24,.55)}
+.modal{background:#FBF3E1;border:2px solid #C9AE78;box-shadow:none}
+.modal-actions{border-top:1.5px solid #D8C08D}
+.picker-list{border:1.5px solid #C9AE78;background:#FFF9EC}
+.picker-item:hover{background:#F1DFB8}
+.picker-label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer}
+.picker-item .dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+#pickerSearch{width:100%;min-height:40px;padding:8px 10px}
+.add-row input{background:#FBF3E1;border:1.5px solid #B99A5E}
+.quick-dates button{background:#FBF3E1;border:1.5px solid #B99A5E}
+.export-preview{background:#F1DFB8;border:1.5px solid #D8C08D;color:#2B2518}
+.export-note{background:#F1DFB8;border:1.5px dashed #C9AE78;color:#6B5B3E}
+.cal-day{background:#FBF3E1;border:1.5px solid #C9AE78}
+.cal-day.selected{background:#1F5E3B;border-color:#1F5E3B;color:#FFF7E3}
+.cal-day.original{background:#EAD6AE;border-color:#C9AE78;color:#6B5B3E}
+.cal-day.today:not(.selected){box-shadow:inset 0 0 0 2px #E07A1F}
+.cal-day.empty{background:transparent}
+.toast{background:#1F3D2B;color:#FFF7E3;border:1.5px solid #E0B85C;box-shadow:none}
+.toast button{color:#F4C430}
+
+#captureChips [data-action="draft-state"][data-state="task"]{background:#E3EEFF;border-color:#1F6FEB;color:#124FC0}
+#captureChips [data-action="draft-state"][data-state="task"].active{background:#1F6FEB;border-color:#124FC0;color:#fff}
+#captureChips [data-action="draft-state"][data-state="done"]{background:#E4F5EA;border-color:#2E8B57;color:#1B5E20}
+#captureChips [data-action="draft-state"][data-state="done"].active{background:#2E8B57;border-color:#1B5E20;color:#fff}
+#captureChips [data-action="draft-date"][data-field="dueOn"]{background:#FFF0DC;border-color:#E07A1F;color:#9A4A00}
+#captureChips [data-action="draft-date"][data-field="scheduledOn"]{background:#E0F4F1;border-color:#00897B;color:#005B52}
+#captureChips [data-action="draft-make-tag"]{background:#F1E4FF;border-color:#7B2CBF;color:#55208A}
+
+[data-editor-state="task"]{background:#E3EEFF;border-color:#1F6FEB;color:#124FC0}
+[data-editor-state="task"].active{background:#1F6FEB;border-color:#124FC0;color:#fff}
+[data-editor-state="doing"]{background:#E0F4F1;border-color:#00897B;color:#005B52}
+[data-editor-state="doing"].active{background:#00897B;border-color:#005B52;color:#fff}
+[data-editor-state="waiting"]{background:#FFF0DC;border-color:#E07A1F;color:#9A4A00}
+[data-editor-state="waiting"].active{background:#E07A1F;border-color:#9A4A00;color:#fff}
+[data-editor-state="done"]{background:#E4F5EA;border-color:#2E8B57;color:#1B5E20}
+[data-editor-state="done"].active{background:#2E8B57;border-color:#1B5E20;color:#fff}
+[data-editor-state="idea"]{background:#F1E4FF;border-color:#7B2CBF;color:#55208A}
+[data-editor-state="idea"].active{background:#7B2CBF;border-color:#55208A;color:#fff}
+[data-editor-state="note"]{background:#EFE5DC;border-color:#8D6E63;color:#5D4037}
+[data-editor-state="note"].active{background:#8D6E63;border-color:#5D4037;color:#fff}
+
+#copyNextBtn,[data-action="copy-next"]{background:#E0F4F1;border-color:#00897B;color:#005B52}
+#repeatBtn,[data-action="repeat"]{background:#FFF0D6;border-color:#E0A100;color:#7A4E00}
+#makeTagBtn{background:#F1E4FF;border-color:#7B2CBF;color:#55208A}
+#splitBtn{background:#E3EEFF;border-color:#1F6FEB;color:#124FC0}
+#mergeBtn{background:#F5E6D3;border-color:#9C5A2E;color:#6B3A17}
+#deleteBtn,[data-action="delete-quick"]{background:#FFE9E4;border-color:#C62828;color:#A31F1A}
+#editorDone{background:#1F5E3B;border-color:#1F5E3B;color:#FFF7E3}
+[data-action="close-entry"]{background:#2E8B57;border-color:#1E6B3F;color:#fff}
+[data-action="extend"]{background:#E07A1F;border-color:#B35F0F;color:#fff}
 </style>
 </head>
 <body>
 
 <header class="topbar">
   <div class="topbar-inner">
-    <div class="brand">Ежедневник</div>
+    <div class="brand"><img src="icons/icon-192.png" alt="" class="brand-logo">Ежедневник</div>
     <div class="date-nav">
       <button class="btn icon" id="prevDay" aria-label="Предыдущий день" title="Предыдущий день">‹</button>
       <button class="btn date-label" id="dateLabel" title="Выбрать дату">—</button>
       <button class="btn icon" id="nextDay" aria-label="Следующий день" title="Следующий день">›</button>
-      <button class="btn small" id="todayBtn">К сегодня</button>
+      <button class="btn icon" id="calendarBtn" type="button" title="Выбрать дату" aria-label="Выбрать дату"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button>
     </div>
     <div class="mode-toggle" id="modeToggle">
       <button data-mode="capture">Сбор</button>
@@ -402,8 +517,7 @@ function baseTags(){
     tag('place-bee','Пчеловодство','#d97706'),
     tag('place-dino','Мир Динозавров','#16a34a'),
     tag('place-geology','Геология','#64748b'),
-    tag('place-flowers','Цветоводство','#db2777'),
-    tag('place-island','Остров','#0891b2')
+    tag('place-flowers','Цветоводство','#db2777')
   ];
 
   return {areas, people, projects, places};
@@ -418,12 +532,33 @@ function makeSeed(){ return makeEmptyState(); }
 
 /* ===== 4. Хранение ===== */
 
+function cleanupRemovedDefaults(s){
+  let changed = false;
+  if (s && s.tags && Array.isArray(s.tags.places)){
+    const before = s.tags.places.length;
+    s.tags.places = s.tags.places.filter(t => t.id !== 'place-island' && t.name !== 'Остров');
+    if (s.tags.places.length !== before) changed = true;
+  }
+  for (const e of (s && s.entries) || []){
+    if (Array.isArray(e.places) && e.places.includes('place-island')){
+      e.places = e.places.filter(id => id !== 'place-island');
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function loadState(){
   try{
     const raw = localStorage.getItem(LS_KEY);
     if (raw){
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.version === 1 && Array.isArray(parsed.entries) && parsed.tags) return parsed;
+      if (parsed && parsed.version === 1 && Array.isArray(parsed.entries) && parsed.tags){
+        if (cleanupRemovedDefaults(parsed)){
+          try{ localStorage.setItem(LS_KEY, JSON.stringify(parsed)); }catch(e){ /* ignore */ }
+        }
+        return parsed;
+      }
     }
   }catch(e){ /* ignore */ }
   const seeded = makeSeed();
@@ -482,11 +617,20 @@ function toast(message, withUndo = false, action = null){
 function tagById(kind, id){ return (state.tags[kind] || []).find(t => t.id === id); }
 function tagName(kind, id){ const t = tagById(kind,id); return t ? t.name : id; }
 
+function tagTextColor(color){
+  const hex = String(color || '#999999').replace('#','');
+  if (hex.length !== 6) return '#FFFFFF';
+  const r = parseInt(hex.slice(0,2),16), g = parseInt(hex.slice(2,4),16), b = parseInt(hex.slice(4,6),16);
+  const lum = 0.299*r + 0.587*g + 0.114*b;
+  return lum > 165 ? '#2B2518' : '#FFFFFF';
+}
+
 function chip(kind, id){
   const t = tagById(kind, id);
   if (!t) return '';
   const title = t.description ? ` title="${esc(t.description)}"` : '';
-  return `<span class="chip chip-${kind}"${title}><span class="dot" style="background:${esc(t.color || '#999')}"></span>${esc(t.name)}</span>`;
+  const color = t.color || '#8D6E63';
+  return `<span class="chip chip-${kind}" style="border-color:${esc(color)}"${title}><span class="dot" style="background:${esc(color)}"></span>${esc(t.name)}</span>`;
 }
 
 function stateChip(id){
@@ -555,7 +699,9 @@ function entryCard(e, opts = {}){
     }
   }
 
-  return `<article class="entry" data-action="open" data-id="${e.id}">
+  const firstArea = e.areas.length ? tagById('areas', e.areas[0]) : null;
+  const areaStyle = firstArea ? ` style="border-left-color:${esc(firstArea.color || '#D8C08D')}"` : '';
+  return `<article class="entry" data-action="open" data-id="${e.id}"${areaStyle}>
     <div class="entry-text">${esc(e.text)}</div>
     <div class="entry-meta">${chips.join('')}</div>
     ${actions ? `<div class="card-actions">${actions}</div>` : ''}
@@ -627,7 +773,6 @@ function render(){
 
 function renderTopbar(){
   $('#dateLabel').textContent = fmt(currentDate);
-  $('#todayBtn').disabled = currentDate === todayISO();
   $$('#modeToggle button').forEach(b => {
     b.classList.toggle('active', view === 'day' && b.dataset.mode === mode);
   });
@@ -1042,7 +1187,8 @@ function tagSection(kind, label, e){
   const chips = tags.map(t => {
     const active = e[kind].includes(t.id);
     const title = t.description ? ` title="${esc(t.description)}"` : '';
-    return `<button class="tag-toggle ${active ? 'active' : ''}" type="button" style="--tag:${esc(t.color || '#999')}" data-toggle-kind="${kind}" data-toggle-id="${esc(t.id)}"${title}><span class="dot" style="background:${esc(t.color || '#999')}"></span>${esc(t.name)}</button>`;
+    const c = t.color || '#999999';
+    return `<button class="tag-toggle ${active ? 'active' : ''}" type="button" style="--tag:${esc(c)};--tag-fg:${tagTextColor(c)}" data-toggle-kind="${kind}" data-toggle-id="${esc(t.id)}"${title}><span class="dot" style="background:${esc(c)}"></span>${esc(t.name)}</button>`;
   }).join('');
   return `<div class="tag-section">
     <div class="tag-section-head"><span>${esc(label)}</span><button class="btn small ghost" type="button" data-pick="${kind}" title="Добавить тег">＋</button></div>
@@ -1069,16 +1215,9 @@ function editorHTML(e){
     ? `<div class="field"><div class="field-label">Жду от</div><select id="waitingSelect">${peopleOptions(e.waitingFor)}</select></div>`
     : '';
 
-  const parent = e.parentId ? getEntry(e.parentId) : null;
-  const parentRow = parent
-    ? `<div class="field"><div class="field-label">Этап задачи</div><div>«${esc(truncate(parent.text, 70))}» <button class="btn small ghost" type="button" data-unlink-parent>Отвязать</button></div></div>`
-    : '';
-
   const closeProjectBtns = e.projects.length
     ? `<div class="field"><div class="field-label">Проект</div><div class="chips">${e.projects.map(id => `<button class="btn small" type="button" data-close-project="${esc(id)}">Закрыть проект «${esc(tagName('projects', id))}»</button>`).join('')}</div></div>`
     : '';
-
-  const parentSelect = `<div class="field"><div class="field-label">Сделать этапом</div><select id="parentSelect">${parentOptions(e)}</select></div>`;
 
   const tagsPanel = `<div class="field"><div class="field-label">Теги</div>
     ${tagSection('places', 'Места', e)}
@@ -1095,9 +1234,7 @@ function editorHTML(e){
     <div class="muted small" style="margin:-4px 0 8px">Дата — когда запись появится. Дедлайн — к какому сроку сделать; задача будет видна каждый день до срока.</div>
     ${tagsPanel}
     ${waitingRow}
-    ${parentRow}
     ${closeProjectBtns}
-    ${parentSelect}
     <div class="modal-actions">
       <button class="btn small" id="copyNextBtn" type="button">На завтра</button>
       <button class="btn small" id="repeatBtn" type="button">Повторить</button>
@@ -1190,14 +1327,6 @@ function bindEditor(e){
     };
   });
 
-  const unlink = $('[data-unlink-parent]');
-  if (unlink) unlink.onclick = () => {
-    pushUndo();
-    e.parentId = null;
-    save();
-    openEditor(e.id);
-  };
-
   $$('[data-close-project]').forEach(btn => {
     btn.onclick = () => closeProject(btn.dataset.closeProject);
   });
@@ -1207,14 +1336,6 @@ function bindEditor(e){
     pushUndo();
     e.waitingFor = waiting.value || null;
     save();
-  };
-
-  const parent = $('#parentSelect');
-  if (parent) parent.onchange = () => {
-    pushUndo();
-    e.parentId = parent.value || null;
-    save();
-    openEditor(e.id);
   };
 
   $('#copyNextBtn').onclick = () => { closeModal(); copyToNext(e.id); };
@@ -1250,6 +1371,7 @@ function openPicker(kind, entryId){
 function pickerHTML(kind){
   const descInput = kind === 'people' ? '<input id="newTagDesc" placeholder="Описание: кто это">' : '';
   return `<div class="modal-head"><h2>${esc(KIND_LABEL[kind])}</h2><button class="btn ghost" id="pickerX" aria-label="Закрыть">×</button></div>
+    <p class="muted small">Галочка — прикрепить или снять с записи. «×» — удалить тег из справочника и со всех записей.</p>
     <input id="pickerSearch" type="search" placeholder="Поиск...">
     <div id="pickerList" class="picker-list"></div>
     <div class="add-row">
@@ -1306,6 +1428,27 @@ function bindPicker(){
   };
 }
 
+function deleteTag(kind, tagId){
+  const tag = tagById(kind, tagId);
+  if (!tag) return;
+  const entryId = pickerState ? pickerState.entryId : null;
+  confirmModal(`Удалить тег «${tag.name}»?`, '<p>Тег снимется со всех записей. Это действие можно отменить.</p>', () => {
+    pushUndo();
+    state.tags[kind] = state.tags[kind].filter(t => t.id !== tagId);
+    for (const e of state.entries){
+      if (Array.isArray(e[kind])) e[kind] = e[kind].filter(id => id !== tagId);
+      if (kind === 'people' && e.waitingFor === tagId) e.waitingFor = null;
+    }
+    if (pickerState && pickerState.selected) pickerState.selected.delete(tagId);
+    save();
+    populateSearchSelects();
+    hideModal();
+    if (entryId) openEditor(entryId);
+    else render();
+    toast('Тег удалён', true);
+  }, 'Удалить', true);
+}
+
 function renderPickerList(){
   const q = ($('#pickerSearch')?.value || '').trim().toLowerCase();
   const items = state.tags[pickerState.kind]
@@ -1313,17 +1456,27 @@ function renderPickerList(){
     .map(t => {
       const checked = pickerState.selected.has(t.id);
       const desc = t.description ? `<span class="muted small">${esc(t.description)}</span>` : '';
-      return `<label class="picker-item">
-        <input type="checkbox" value="${esc(t.id)}" ${checked ? 'checked' : ''}>
-        <span class="dot" style="background:${esc(t.color || '#999')}"></span>
-        <span>${esc(t.name)} ${desc}</span>
-      </label>`;
+      return `<div class="picker-item">
+        <label class="picker-label">
+          <input type="checkbox" value="${esc(t.id)}" ${checked ? 'checked' : ''}>
+          <span class="dot" style="background:${esc(t.color || '#999')}"></span>
+          <span>${esc(t.name)} ${desc}</span>
+        </label>
+        <button type="button" class="btn small danger" data-delete-tag="${esc(t.id)}" title="Удалить тег из справочника" aria-label="Удалить тег ${esc(t.name)}" style="min-height:28px;padding:2px 8px;flex:0 0 auto">×</button>
+      </div>`;
     }).join('');
   $('#pickerList').innerHTML = items || '<div class="empty">Пока пусто. Добавьте новый.</div>';
   $$('#pickerList input[type=checkbox]').forEach(cb => {
     cb.onchange = () => {
       if (cb.checked) pickerState.selected.add(cb.value);
       else pickerState.selected.delete(cb.value);
+    };
+  });
+  $$('#pickerList [data-delete-tag]').forEach(btn => {
+    btn.onclick = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      deleteTag(pickerState.kind, btn.dataset.deleteTag);
     };
   });
 }
@@ -1972,6 +2125,65 @@ function createRepeatCopies(){
   toast(`Создано ${days.length} ${plural(days.length,'копия','копии','копий')}`, true);
 }
 
+/* ===== 17.3. Календарь выбора даты ===== */
+
+let appCalendarState = null;
+
+function openDateCalendar(){
+  appCalendarState = { viewMonth: currentDate.slice(0, 7) };
+  showModal(`<div class="modal-head"><h2>Выбрать дату</h2><button class="btn ghost" id="appCalX" aria-label="Закрыть">×</button></div>
+    <p class="muted small">Нажмите день, чтобы перейти к нему. Сегодня — ${esc(fmt(todayISO()))}.</p>
+    <div class="calendar-head">
+      <button class="btn icon" id="appCalPrev" type="button" aria-label="Предыдущий месяц">‹</button>
+      <span class="calendar-title" id="appCalTitle"></span>
+      <button class="btn icon" id="appCalNext" type="button" aria-label="Следующий месяц">›</button>
+    </div>
+    <div class="calendar" id="appCalGrid"></div>
+    <div class="modal-actions">
+      <button class="btn" id="appCalToday" type="button">Сегодня</button>
+      <button class="btn primary" id="appCalClose" type="button">Закрыть</button>
+    </div>`);
+  $('#appCalX').onclick = $('#appCalClose').onclick = () => { hideModal(); render(); };
+  $('#appCalPrev').onclick = () => changeAppCalendarMonth(-1);
+  $('#appCalNext').onclick = () => changeAppCalendarMonth(1);
+  $('#appCalToday').onclick = () => { currentDate = todayISO(); hideModal(); render(); };
+  renderAppCalendar();
+}
+
+function changeAppCalendarMonth(delta){
+  const [y, m] = appCalendarState.viewMonth.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  appCalendarState.viewMonth = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  renderAppCalendar();
+}
+
+function renderAppCalendar(){
+  const [y, m] = appCalendarState.viewMonth.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const offset = (first.getDay() + 6) % 7;
+  const cells = [];
+  for (let i = 0; i < offset; i++) cells.push('<div class="cal-day empty"></div>');
+  for (let day = 1; day <= daysInMonth; day++){
+    const iso = `${y}-${pad(m)}-${pad(day)}`;
+    const isSelected = iso === currentDate;
+    const isToday = iso === todayISO();
+    const cls = ['cal-day', isSelected ? 'selected' : '', isToday ? 'today' : ''].filter(Boolean).join(' ');
+    cells.push(`<button class="${cls}" type="button" data-app-day="${iso}">${day}</button>`);
+  }
+  while (cells.length % 7 !== 0) cells.push('<div class="cal-day empty"></div>');
+  const title = new Intl.DateTimeFormat('ru-RU', {month:'long', year:'numeric'}).format(first);
+  $('#appCalTitle').textContent = title.charAt(0).toUpperCase() + title.slice(1);
+  $('#appCalGrid').innerHTML = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(w => `<div class="wd">${w}</div>`).join('') + cells.join('');
+  $$('#appCalGrid [data-app-day]').forEach(btn => {
+    btn.onclick = () => {
+      currentDate = btn.dataset.appDay;
+      hideModal();
+      render();
+    };
+  });
+}
+
 /* ===== 18. Ещё ===== */
 
 function openOfflineCheck(){
@@ -2072,6 +2284,7 @@ function openMore(){
       ? `<p>Это черновой ежедневник для ежедневной работы. Данные хранятся в localStorage этого браузера: при смене браузера, режима инкогнито или очистке данных они пропадут. Синхронизации пока нет; для бэкапа используйте «Резервная копия JSON».</p>${howto}`
       : `<p>Это локальный прототип ежедневника. Данные хранятся в localStorage этого браузера: при смене браузера, режима инкогнито или очистке данных они пропадут. Синхронизации, PWA и ИИ пока нет.</p>${howto}<p>Прототип нужен, чтобы проверить кнопки, режимы и раскладку. Настоящая версия будет PWA + Google Таблица.</p>`;
     showModal(`<div class="modal-head"><h2>${esc(aboutLabel)}</h2><button class="btn ghost" id="aboutX" aria-label="Закрыть">×</button></div>
+      <div style="text-align:center;margin:4px 0 12px"><img src="icons/icon-192.png" alt="Монодон" style="width:96px;height:96px;border-radius:20px;border:2px solid #C9AE78"></div>
       ${body}
       <div class="modal-actions"><button class="btn primary" id="aboutDone" type="button">Понятно</button></div>`);
     $('#aboutX').onclick = $('#aboutDone').onclick = () => { hideModal(); render(); };
@@ -2094,8 +2307,8 @@ function exportJSON(){
 function bindStatic(){
   $('#prevDay').onclick = () => { currentDate = addDays(currentDate, -1); render(); };
   $('#nextDay').onclick = () => { currentDate = addDays(currentDate, 1); render(); };
-  $('#todayBtn').onclick = () => { currentDate = todayISO(); render(); };
-  $('#dateLabel').onclick = () => openDatePicker('viewDate', null, 'view');
+  $('#calendarBtn').onclick = openDateCalendar;
+  $('#dateLabel').onclick = openDateCalendar;
 
   $('#modeToggle').addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-mode]');

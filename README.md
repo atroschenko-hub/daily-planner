@@ -7,7 +7,7 @@
 - `index.html` — приложение.
 - `manifest.webmanifest` — паспорт PWA: имя, иконки, цвета.
 - `sw.js` — service worker для офлайн-режима.
-- `icons/` — иконки 192 и 512 px.
+- `icons/` — иконки 192, 512 и maskable 512 px, исходник логотипа «Монодон» в зелёном (`logo-green-1024.png`).
 
 ## Локальный запуск
 
