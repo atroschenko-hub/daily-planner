@@ -1,4 +1,4 @@
-const CACHE = 'daily-v4';
+const CACHE = 'daily-v5';
 const ASSETS = [
   './index.html',
   './manifest.webmanifest',
