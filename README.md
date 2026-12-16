@@ -35,7 +35,7 @@ npx serve .
 ## Запасной адрес: GitHub Pages
 
 - https://atroschenko-hub.github.io/daily-planner/
-- Публикуется автоматически workflow `.github/workflows/pages.yml` при push в `main` (источник GitHub Pages — GitHub Actions).
+- Публикуется автоматически из ветки `main` (GitHub Pages → Source: Deploy from a branch → `main` / `/ (root)`) при push в `main`.
 - Нужен для устройств, где корпоративная сеть режет Netlify; данные синхронизируются через тот же код подключения (localStorage у доменов свой, поэтому код вводится один раз).
 
 ## Данные и синхронизация
