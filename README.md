@@ -32,6 +32,12 @@ npx serve .
 - Publish directory: `.` (корень репозитория).
 - HTTPS Netlify включает автоматически.
 
+## Запасной адрес: GitHub Pages
+
+- https://atroschenko-hub.github.io/daily-planner/
+- Публикуется автоматически workflow `.github/workflows/pages.yml` при push в `main` (источник GitHub Pages — GitHub Actions).
+- Нужен для устройств, где корпоративная сеть режет Netlify; данные синхронизируются через тот же код подключения (localStorage у доменов свой, поэтому код вводится один раз).
+
 ## Данные и синхронизация
 
 Данные хранятся в localStorage браузера; резервная копия — JSON-файл через меню «Ещё».
